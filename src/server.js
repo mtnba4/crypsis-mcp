@@ -77,7 +77,10 @@ const RESOURCES = [
 export function createServer() {
     const server = new Server(
         { name: "crypsis-mcp", version: "1.0.0" },
-        { capabilities: { tools: {}, prompts: {}, resources: {} } }
+        {
+            capabilities: { tools: {}, prompts: {}, resources: {} },
+            instructions: "Crypsis MCP provides stealth web automation and scraping powered by Camoufox. Start with crypsis_navigate, inspect state via crypsis_get_state or crypsis_snapshot, discover forms with crypsis_get_inputs before crypsis_set_inputs, resolve challenges with crypsis_solve_captcha, and inspect captured traffic via crypsis://logs/requests and crypsis_xhr_get."
+        }
     );
 
     server.setRequestHandler(ListToolsRequestSchema, async () => {
