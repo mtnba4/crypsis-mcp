@@ -1,21 +1,186 @@
+import fs from "fs";
+import path from "path";
 import net from "net";
+import { fileURLToPath } from "url";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import {
+    CallToolRequestSchema,
+    GetPromptRequestSchema,
+    ListPromptsRequestSchema,
+    ListResourcesRequestSchema,
+    ListToolsRequestSchema,
+    ReadResourceRequestSchema
+} from "@modelcontextprotocol/sdk/types.js";
 import { defaultSession } from "./session.js";
 import { getEngine, getProxyConfig, checkProxyListener } from "./browser.js";
 import { getToolsList } from "./tools/definitions.js";
 import { log, formatResponse } from "./utils/logger.js";
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, "..");
+
+const PROMPTS = [
+    {
+        name: "stealth_scrape",
+        description: "Navigate to a protected webpage using Camoufox stealth, handle any CAPTCHA/Turnstile challenges, and extract structured content.",
+        arguments: [
+            { name: "url", description: "Target webpage URL to scrape", required: true },
+            { name: "target", description: "Specific data or CSS selector to extract (optional)", required: false }
+        ]
+    },
+    {
+        name: "fill_and_submit_form",
+        description: "Inspect interactive form fields on a page and fill them with humanized typing latency.",
+        arguments: [
+            { name: "url", description: "URL containing the form", required: true },
+            { name: "instructions", description: "Values or instructions for filling out the form", required: true }
+        ]
+    },
+    {
+        name: "audit_network_traffic",
+        description: "Open a URL, monitor background XHR/Fetch API calls, and summarize captured endpoints.",
+        arguments: [
+            { name: "url", description: "Target URL to inspect network traffic for", required: true }
+        ]
+    }
+];
+
+const RESOURCES = [
+    {
+        uri: "crypsis://config",
+        name: "Crypsis Server Configuration",
+        description: "Active Crypsis MCP configuration, toolset mode, headless setting, and workspace path.",
+        mimeType: "application/json"
+    },
+    {
+        uri: "crypsis://logs/requests",
+        name: "Captured Network Requests",
+        description: "In-memory HTTP/XHR request and response logs captured during the active browser session.",
+        mimeType: "application/json"
+    },
+    {
+        uri: "crypsis://logs/console",
+        name: "Browser Console Logs",
+        description: "Captured browser console output (log, warn, error) from active pages.",
+        mimeType: "application/json"
+    },
+    {
+        uri: "crypsis://logs/server",
+        name: "Crypsis Server Diagnostic Log",
+        description: "Recent diagnostic log entries from crypsis.log.",
+        mimeType: "text/plain"
+    }
+];
+
 export function createServer() {
     const server = new Server(
         { name: "crypsis-mcp", version: "1.0.0" },
-        { capabilities: { tools: {} } }
+        { capabilities: { tools: {}, prompts: {}, resources: {} } }
     );
 
     server.setRequestHandler(ListToolsRequestSchema, async () => {
         const tools = getToolsList(process.env.CRYPSIS_TOOLSET || "core");
         return { tools };
+    });
+
+    server.setRequestHandler(ListPromptsRequestSchema, async () => {
+        return { prompts: PROMPTS };
+    });
+
+    server.setRequestHandler(GetPromptRequestSchema, async (req) => {
+        const { name, arguments: args = {} } = req.params;
+        if (name === "stealth_scrape") {
+            const url = args.url || "https://example.com";
+            const target = args.target ? `Focus on extracting: ${args.target}.` : "Extract the main structured content.";
+            return {
+                description: "Stealth scrape workflow using Camoufox",
+                messages: [
+                    {
+                        role: "user",
+                        content: {
+                            type: "text",
+                            text: `Use crypsis_navigate to open ${url}. If a Turnstile or CAPTCHA appears, call crypsis_solve_captcha. Then use crypsis_snapshot or crypsis_get_dom to extract the page data. ${target}`
+                        }
+                    }
+                ]
+            };
+        }
+        if (name === "fill_and_submit_form") {
+            const url = args.url || "https://example.com";
+            const instructions = args.instructions || "Fill out the visible form fields.";
+            return {
+                description: "Humanized form inspection and submission",
+                messages: [
+                    {
+                        role: "user",
+                        content: {
+                            type: "text",
+                            text: `Navigate to ${url} using crypsis_navigate, inspect all fields with crypsis_get_inputs, and fill them using crypsis_set_inputs according to: ${instructions}`
+                        }
+                    }
+                ]
+            };
+        }
+        if (name === "audit_network_traffic") {
+            const url = args.url || "https://example.com";
+            return {
+                description: "Network request capture and inspection",
+                messages: [
+                    {
+                        role: "user",
+                        content: {
+                            type: "text",
+                            text: `Navigate to ${url} with crypsis_navigate, inspect captured requests via crypsis://logs/requests or crypsis_xhr_get, and summarize the API endpoints and responses.`
+                        }
+                    }
+                ]
+            };
+        }
+        throw new Error(`Prompt not found: ${name}`);
+    });
+
+    server.setRequestHandler(ListResourcesRequestSchema, async () => {
+        return { resources: RESOURCES };
+    });
+
+    server.setRequestHandler(ReadResourceRequestSchema, async (req) => {
+        const { uri } = req.params;
+        if (uri === "crypsis://config") {
+            const cfg = {
+                name: "crypsis-mcp",
+                version: "1.0.0",
+                engine: "camoufox",
+                toolset: process.env.CRYPSIS_TOOLSET || "core",
+                headless: process.env.CRYPSIS_HEADLESS === "1" || process.env.CRYPSIS_HEADLESS === "true",
+                workspace: process.env.CRYPSIS_WORKSPACE || process.env.WORKSPACE_ROOT || process.cwd(),
+                activeBrowser: !!defaultSession.activeContext
+            };
+            return {
+                contents: [{ uri, mimeType: "application/json", text: JSON.stringify(cfg, null, 2) }]
+            };
+        }
+        if (uri === "crypsis://logs/requests") {
+            return {
+                contents: [{ uri, mimeType: "application/json", text: JSON.stringify(defaultSession.requestLogs, null, 2) }]
+            };
+        }
+        if (uri === "crypsis://logs/console") {
+            return {
+                contents: [{ uri, mimeType: "application/json", text: JSON.stringify(defaultSession.capturedConsoleLogs, null, 2) }]
+            };
+        }
+        if (uri === "crypsis://logs/server") {
+            const logPath = path.join(ROOT_DIR, "crypsis.log");
+            const text = fs.existsSync(logPath)
+                ? fs.readFileSync(logPath, "utf8").split("\n").slice(-200).join("\n")
+                : "No server log entries yet.";
+            return {
+                contents: [{ uri, mimeType: "text/plain", text }]
+            };
+        }
+        throw new Error(`Resource not found: ${uri}`);
     });
 
     server.setRequestHandler(CallToolRequestSchema, async (req) => {

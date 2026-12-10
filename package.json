@@ -17,8 +17,16 @@
     "anti-bot-bypass",
     "crawler"
   ],
-  "author": "",
+  "author": "mtnba4",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mtnba4/crypsis-mcp.git"
+  },
+  "homepage": "https://github.com/mtnba4/crypsis-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/mtnba4/crypsis-mcp/issues"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.27.1",
     "accepts": "^2.0.0",

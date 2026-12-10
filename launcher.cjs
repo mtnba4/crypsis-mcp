@@ -24,7 +24,7 @@ if (!fs.existsSync(entryFile)) {
 console.error(`Launcher: Starting Crypsis MCP (toolset: ${process.env.CRYPSIS_TOOLSET || 'core'}, headless: ${process.env.CRYPSIS_HEADLESS || '0'})...`);
 
 function startBridge() {
-    const child = spawn('node', [entryFile, ...args], {
+    const child = spawn(process.execPath, [entryFile, ...args], {
         stdio: ['inherit', 'pipe', 'inherit'],
         env: { ...process.env, REBROWSER_PATCHES_RUNTIME_FIX_MODE: "addBinding" }
     });

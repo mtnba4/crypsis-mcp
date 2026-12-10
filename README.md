@@ -1,5 +1,7 @@
 # Crypsis MCP (v1.0.0)
 
+[![MCP Badge](https://lobehub.com/badge/mcp/mtnba4-crypsis-mcp)](https://lobehub.com/mcp/mtnba4-crypsis-mcp)
+
 A high-performance Model Context Protocol (MCP) server engineered specifically for **stealth web automation** and **web scraping**.
 
 Crypsis allows AI agents (in Claude Desktop, Cursor, Antigravity, Windsurf, etc.) to browse the web, interact with dynamic interfaces, capture structured data, and scrape protected content just like a human user.
@@ -26,8 +28,16 @@ Crypsis allows AI agents (in Claude Desktop, Cursor, Antigravity, Windsurf, etc.
 
 ## 🛠️ Installation
 
+### Option 1: Run directly via `npx` (Recommended)
+```bash
+npx -y github:mtnba4/crypsis-mcp
+```
+
+### Option 2: Clone & Run Locally
 1. Clone this repository and install dependencies:
    ```bash
+   git clone https://github.com/mtnba4/crypsis-mcp.git
+   cd crypsis-mcp
    npm install
    ```
 2. On first run (or via `npx camoufox fetch`), Camoufox will automatically download its patched Firefox binary.
@@ -36,9 +46,25 @@ Crypsis allows AI agents (in Claude Desktop, Cursor, Antigravity, Windsurf, etc.
 
 ## 📖 Usage & MCP Configuration
 
-### 1. Launch via MCP Host
-Configure Crypsis in your MCP client settings (e.g. `claude_desktop_config.json`, Cursor, or Antigravity):
+### 1. Launch via MCP Host (`npx`)
+Configure Crypsis in your MCP client settings (e.g. `claude_desktop_config.json`, Cursor, LobeHub, or Antigravity):
 
+```json
+{
+  "mcpServers": {
+    "crypsis": {
+      "command": "npx",
+      "args": ["-y", "github:mtnba4/crypsis-mcp"],
+      "env": {
+        "CRYPSIS_TOOLSET": "core",
+        "CRYPSIS_HEADLESS": "0"
+      }
+    }
+  }
+}
+```
+
+### 2. Local Node Launch
 ```json
 {
   "mcpServers": {
@@ -55,7 +81,7 @@ Configure Crypsis in your MCP client settings (e.g. `claude_desktop_config.json`
 }
 ```
 
-### 2. Manual Terminal Launch
+### 3. Manual Terminal Launch
 You can also launch the bridge directly in stdio mode:
 ```bash
 # Core scraping tools (default)
@@ -87,6 +113,21 @@ node launcher.cjs --toolset=all
 | **`crypsis_get_state`** | Retrieve URL, Title, and `readyState` without visual overhead. |
 | **`crypsis_cookies_get` / `cookies_set`** | Retrieve or restore browser session cookies. |
 | **`crypsis_export_har`** | Export captured traffic as standard HAR 1.2 file. |
+
+---
+
+## 💬 Prompts & Resources
+
+### Prompts
+- **`stealth_scrape`**: Guided workflow to open a protected URL, resolve any CAPTCHA/Turnstile, and extract structured content.
+- **`fill_and_submit_form`**: Inspect form fields (`crypsis_get_inputs`) and fill them with humanized typing.
+- **`audit_network_traffic`**: Open a URL and inspect captured XHR/Fetch API endpoints.
+
+### Resources
+- **`crypsis://config`**: Active server configuration, engine, toolset mode, and workspace path.
+- **`crypsis://logs/requests`**: In-memory HTTP/XHR request and response logs for the current session.
+- **`crypsis://logs/console`**: Captured browser console output (`log`, `warn`, `error`).
+- **`crypsis://logs/server`**: Recent diagnostic entries from `crypsis.log`.
 
 ---
 
